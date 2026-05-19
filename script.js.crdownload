@@ -1,0 +1,101 @@
+import * as THREE from 'three';
+
+// --- 3D SCENE SETUP ---
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(window.devicePixelRatio);
+document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+// --- 3D OBJECTS ---
+// Central Data Sphere
+const coreGeom = new THREE.IcosahedronGeometry(10, 1);
+const coreMat = new THREE.MeshPhongMaterial({
+    color: 0xffd966,
+    wireframe: true,
+    transparent: true,
+    opacity: 0.2
+});
+const core = new THREE.Mesh(coreGeom, coreMat);
+scene.add(core);
+
+// Tech Ring
+const ringGeom = new THREE.TorusGeometry(15, 0.05, 16, 100);
+const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.1 });
+const ring = new THREE.Mesh(ringGeom, ringMat);
+ring.rotation.x = Math.PI / 2;
+scene.add(ring);
+
+// Particles (Data Bits)
+const pCount = 1500;
+const pPos = new Float32Array(pCount * 3);
+for(let i=0; i<pCount*3; i++) pPos[i] = (Math.random() - 0.5) * 120;
+const pGeom = new THREE.BufferGeometry();
+pGeom.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+const pMat = new THREE.PointsMaterial({ size: 0.08, color: 0xffffff, transparent: true, opacity: 0.4 });
+const particles = new THREE.Points(pGeom, pMat);
+scene.add(particles);
+
+// Lights
+const light = new THREE.PointLight(0xffffff, 100);
+light.position.set(20, 20, 20);
+scene.add(light);
+scene.add(new THREE.AmbientLight(0xffffff, 0.2));
+
+camera.position.z = 40;
+
+// --- INTERACTION LOGIC ---
+let mouseX = 0, mouseY = 0;
+let targetScroll = 0, currentScroll = 0;
+
+window.addEventListener('mousemove', (e) => {
+    mouseX = (e.clientX - window.innerWidth / 2) / 150;
+    mouseY = (e.clientY - window.innerHeight / 2) / 150;
+    
+    // Custom Cursor Position
+    const cursor = document.querySelector('.cursor');
+    cursor.style.left = e.clientX + 'px';
+    cursor.style.top = e.clientY + 'px';
+});
+
+window.addEventListener('scroll', () => {
+    targetScroll = window.scrollY;
+});
+
+// --- ANIMATION LOOP ---
+function animate() {
+    requestAnimationFrame(animate);
+
+    // Smooth Interpolation for Scroll
+    currentScroll += (targetScroll - currentScroll) * 0.05;
+
+    // 3D Animations
+    core.rotation.y = currentScroll * 0.002;
+    core.rotation.z += 0.001;
+    camera.position.z = 40 - (currentScroll * 0.02);
+    
+    // Mouse Parallax
+    core.position.x += (mouseX - core.position.x) * 0.05;
+    core.position.y += (-mouseY - core.position.y) * 0.05;
+
+    renderer.render(scene, camera);
+}
+animate();
+
+// --- UI LOGIC ---
+// Intersection Observer for Scroll Reveals
+const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+        if (entry.isIntersecting) entry.target.classList.add('active');
+    });
+}, { threshold: 0.1 });
+
+document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+// Handle Window Resize
+window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
